@@ -38,6 +38,7 @@ interface LiveOrdersListProps {
   onViewReceipt: (order: Order) => void;
   onSettleBill: (orderId: string, tableId: string, paymentMethod: PaymentMethod) => Promise<void> | void;
   onSaveOrder?: (updatedOrder: Order, previousTableNumber?: string) => Promise<void> | void;
+  onDeleteOrder?: (order: Order) => Promise<void> | void;
 }
 
 export const LiveOrdersList: React.FC<LiveOrdersListProps> = ({
@@ -51,6 +52,7 @@ export const LiveOrdersList: React.FC<LiveOrdersListProps> = ({
   onViewReceipt,
   onSettleBill,
   onSaveOrder,
+  onDeleteOrder,
 }) => {
   const [filterTab, setFilterTab] = useState<string>('active');
   const [, setTick] = useState<number>(0);
@@ -73,6 +75,21 @@ export const LiveOrdersList: React.FC<LiveOrdersListProps> = ({
   const [editDiscount, setEditDiscount] = useState<number>(0);
   const [catalogSearch, setCatalogSearch] = useState<string>('');
   const [isSavingEdit, setIsSavingEdit] = useState<boolean>(false);
+
+  // Delete Order Confirmation state
+  const [deletingOrder, setDeletingOrder] = useState<Order | null>(null);
+  const [isDeletingOrder, setIsDeletingOrder] = useState<boolean>(false);
+
+  const handleConfirmDeleteOrder = async () => {
+    if (!deletingOrder || !onDeleteOrder || isDeletingOrder) return;
+    setIsDeletingOrder(true);
+    try {
+      await onDeleteOrder(deletingOrder);
+      setDeletingOrder(null);
+    } finally {
+      setIsDeletingOrder(false);
+    }
+  };
 
   // Timer tick every 10 seconds to update live elapsed minutes on cards
   useEffect(() => {
@@ -366,6 +383,21 @@ export const LiveOrdersList: React.FC<LiveOrdersListProps> = ({
                         >
                           <Pencil className="w-3 h-3" />
                           <span>Edit</span>
+                        </button>
+                      )}
+
+                      {/* Delete Order Trigger */}
+                      {onDeleteOrder && (
+                        <button
+                          onClick={() => {
+                            sound.playTap();
+                            setDeletingOrder(order);
+                          }}
+                          className="px-2 py-0.5 rounded-lg border border-red-300 dark:border-red-800/70 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 transition-all flex items-center gap-1 text-[11px] font-bold shadow-2xs"
+                          title="Delete this order permanently"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Delete</span>
                         </button>
                       )}
                       
@@ -1124,6 +1156,56 @@ export const LiveOrdersList: React.FC<LiveOrdersListProps> = ({
                   <span>Save &amp; KOT</span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* --- DELETE ORDER CONFIRMATION MODAL --- */}
+      {deletingOrder && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-md animate-in fade-in duration-150"
+          onClick={() => !isDeletingOrder && setDeletingOrder(null)}
+        >
+          <div
+            className="w-full max-w-sm bg-white dark:bg-[#27231D] rounded-3xl shadow-apple-modal border border-black/10 dark:border-white/10 p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-extrabold text-neutral-900 dark:text-neutral-100">
+                  Delete Order {deletingOrder.token}?
+                </h3>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+                  Total: <span className="font-bold text-neutral-800 dark:text-neutral-200">{currency} {deletingOrder.total.toLocaleString()}</span>. This permanently removes the order
+                  {deletingOrder.type === 'dine_in' && deletingOrder.tableNumber
+                    ? ` and frees table ${deletingOrder.tableNumber}`
+                    : ''}.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={isDeletingOrder}
+                onClick={() => setDeletingOrder(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingOrder}
+                onClick={handleConfirmDeleteOrder}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-sm disabled:opacity-50 flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isDeletingOrder ? 'Deleting...' : 'Delete Order'}</span>
+              </button>
             </div>
           </div>
         </div>

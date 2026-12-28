@@ -437,6 +437,30 @@ export default function Home() {
     await syncManager.queueMutation('orders', 'UPDATE', updatedOrder);
   };
 
+  // --- Delete Order (with occupied table release + cloud sync) ---
+  const handleDeleteOrder = async (order: Order) => {
+    await db.orders.delete(order.id);
+
+    if (order.type === 'dine_in' && order.tableNumber) {
+      const tbl = tables.find(
+        (t) => t.number === order.tableNumber && t.currentOrderId === order.id
+      );
+      if (tbl) {
+        const freedTable: Table = {
+          ...tbl,
+          status: 'available',
+          currentOrderId: undefined,
+          guestCount: undefined,
+        };
+        await db.diningTables.update(tbl.id, freedTable);
+        await syncManager.queueMutation('tables', 'UPDATE', freedTable);
+      }
+    }
+
+    await syncManager.queueMutation('orders', 'DELETE', { id: order.id });
+    if (soundEnabled) sound.playAlert();
+  };
+
   // --- Table Layout Management Handlers ---
   const handleAddTable = async (tableData: Omit<Table, 'id'>) => {
     const newTable: Table = {
@@ -718,6 +742,7 @@ export default function Home() {
               onViewReceipt={(order) => setActiveReceiptOrder(order)}
               onSettleBill={handleSettleBill}
               onSaveOrder={handleEditOrder}
+              onDeleteOrder={handleDeleteOrder}
             />
           )}
 
